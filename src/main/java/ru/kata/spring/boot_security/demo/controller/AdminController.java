@@ -22,6 +22,8 @@ public class AdminController {
     @GetMapping
     public String adminPanel(Model model) {
         model.addAttribute("users", userService.getAllUsers());
+        model.addAttribute("editUser", new User());
+        model.addAttribute("allRoles", userService.getAllRoles());
         return "admin-panel";
     }
 
@@ -52,7 +54,7 @@ public class AdminController {
     @PostMapping("/{id}")
     public String updateUser(@ModelAttribute("user") User user) {
         userService.updateUser(user);
-        return "redirect:/";
+        return "redirect:/admin";
     }
 
     @DeleteMapping("/{id}")
