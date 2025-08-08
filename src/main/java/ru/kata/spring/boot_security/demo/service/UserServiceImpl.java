@@ -42,21 +42,31 @@ public class UserServiceImpl implements UserService {
     @Override
     public void updateUser(User user) {
         User existingUser = userRepository.findById(user.getId()).orElse(null);
-        if (existingUser != null) {
-            user.setPassword(user.getPassword().isEmpty() ?
-                    existingUser.getPassword() : passwordEncoder.encode(user.getPassword()));
-
-            if (user.getRoles() != null) {
-                user.setRoles(
-                        user.getRoles().stream()
-                                .map(role -> roleRepository.findById(role.getId()).orElse(null))
-                                .filter(r -> r != null)
-                                .collect(Collectors.toSet())
-                );
-            }
-
-            userRepository.save(user);
+        if (existingUser == null) {
+            return;
         }
+
+        // Пароль: если пустой/не задан — оставляем старый, иначе шифруем новый
+        if (user.getPassword() == null || user.getPassword().isBlank()) {
+            user.setPassword(existingUser.getPassword());
+        } else {
+            user.setPassword(passwordEncoder.encode(user.getPassword()));
+        }
+
+        // Роли: если не пришли (null/пусто) — оставляем старые;
+        // если пришли — резолвим из БД по id, чтобы сохранить валидные сущности
+        if (user.getRoles() == null || user.getRoles().isEmpty()) {
+            user.setRoles(existingUser.getRoles());
+        } else {
+            user.setRoles(
+                    user.getRoles().stream()
+                            .map(role -> roleRepository.findById(role.getId()).orElse(null))
+                            .filter(java.util.Objects::nonNull)
+                            .collect(java.util.stream.Collectors.toSet())
+            );
+        }
+
+        userRepository.save(user);
     }
 
     @Override

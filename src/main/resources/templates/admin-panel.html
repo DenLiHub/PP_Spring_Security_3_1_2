@@ -58,7 +58,7 @@
 <div class="container-fluid">
     <div class="row">
         <div class="col-2 sidebar">
-            <a href="#" class="active">Admin</a>
+            <a th:href="@{/admin}" class="active">Admin</a>
             <a href="/user">User</a>
         </div>
 
@@ -102,7 +102,8 @@
                                             data-bs-toggle="modal"
                                             data-bs-target="#editUserModal"
                                             th:attr="data-id=${user.id},
-                                                     data-username=${user.username}">
+                                                     data-username=${user.username},
+                                                     data-roles=${user.rolesAsString}">
                                         Edit
                                     </button>
 
@@ -222,11 +223,30 @@
         const button = event.relatedTarget;
         const userId = button.getAttribute('data-id');
         const username = button.getAttribute('data-username');
+        const rolesCsv = (button.getAttribute('data-roles') || '').trim();
 
         document.getElementById('editUserId').value = userId;
         document.getElementById('editUsername').value = username;
 
         editModal.querySelector('form').action = `/admin/${userId}`;
+
+        const rolesSelected = rolesCsv.length ? rolesCsv.split(',').map(s => s.trim()) : [];
+        const select = editModal.querySelector('select[multiple][name="roles"]')
+            || editModal.querySelector('select[multiple][th\\:field="*{roles}"]');
+
+        if (select) {
+
+            Array.from(select.options).forEach(opt => opt.selected = false);
+
+            Array.from(select.options).forEach(opt => {
+
+
+                const optionText = (opt.text || '').trim();
+                if (rolesSelected.includes(optionText)) {
+                    opt.selected = true;
+                }
+            });
+        }
     });
 
 

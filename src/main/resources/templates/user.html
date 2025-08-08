@@ -40,6 +40,11 @@
         <!-- Content -->
         <div class="col-10 bg-light">
             <div class="p-4">
+
+                <div sec:authorize="hasRole('ADMIN')" class="mb-3">
+                    <a th:href="@{/admin}" class="btn btn-secondary">Back to admin</a>
+                </div>
+
                 <h2>User information-page</h2>
 
                 <div class="card mt-4">
