@@ -10,8 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
-
 
 @Service
 @Transactional
@@ -22,7 +22,9 @@ public class UserServiceImpl implements UserService {
     private final PasswordEncoder passwordEncoder;
 
     @Autowired
-    public UserServiceImpl(UserRepository userRepository, RoleRepository roleRepository, PasswordEncoder passwordEncoder) {
+    public UserServiceImpl(UserRepository userRepository,
+                           RoleRepository roleRepository,
+                           PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
@@ -30,37 +32,53 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public List<User> getAllUsers() {
-        return userRepository.findAll();
+
+        return userRepository.findAllWithRoles();
+    }
+
+    @Override
+    public User getUserById(long id) {
+        // важно: грузим сразу с ролями
+        return userRepository.findByIdWithRoles(id).orElse(null);
     }
 
     @Override
     public void addUser(User user) {
         user.setPassword(passwordEncoder.encode(user.getPassword()));
+
+
+        if (user.getRoles() != null && !user.getRoles().isEmpty()) {
+            java.util.Set<Long> ids = user.getRoles().stream()
+                    .map(Role::getId)
+                    .filter(java.util.Objects::nonNull)
+                    .collect(java.util.stream.Collectors.toSet());
+
+            java.util.Set<Role> managed = new java.util.HashSet<>(roleRepository.findAllById(ids));
+            user.setRoles(managed);
+        } else {
+            user.setRoles(java.util.Collections.emptySet());
+        }
+
         userRepository.save(user);
     }
 
     @Override
     public void updateUser(User user) {
         User existingUser = userRepository.findById(user.getId()).orElse(null);
-        if (existingUser == null) {
-            return;
-        }
+        if (existingUser == null) return;
 
-        // Пароль: если пустой/не задан — оставляем старый, иначе шифруем новый
         if (user.getPassword() == null || user.getPassword().isBlank()) {
             user.setPassword(existingUser.getPassword());
         } else {
             user.setPassword(passwordEncoder.encode(user.getPassword()));
         }
 
-        // Роли: если не пришли (null/пусто) — оставляем старые;
-        // если пришли — резолвим из БД по id, чтобы сохранить валидные сущности
         if (user.getRoles() == null || user.getRoles().isEmpty()) {
             user.setRoles(existingUser.getRoles());
         } else {
             user.setRoles(
                     user.getRoles().stream()
-                            .map(role -> roleRepository.findById(role.getId()).orElse(null))
+                            .map(r -> r.getId() == null ? null : roleRepository.findById(r.getId()).orElse(null))
                             .filter(java.util.Objects::nonNull)
                             .collect(java.util.stream.Collectors.toSet())
             );
@@ -72,11 +90,6 @@ public class UserServiceImpl implements UserService {
     @Override
     public void deleteUser(long id) {
         userRepository.deleteById(id);
-    }
-
-    @Override
-    public User getUserById(long id) {
-        return userRepository.findById(id).orElse(null);
     }
 
     @Override

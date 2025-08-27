@@ -5,51 +5,24 @@
     <meta charset="UTF-8">
     <title>Admin Panel</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- CSRF only if available to avoid Thymeleaf error -->
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}"/>
+
     <style>
-        body {
-            background-color: #f8f9fa;
-        }
-
-        .navbar-dark {
-            background-color: #343a40;
-        }
-
-        .sidebar {
-            height: 100vh;
-            background-color: #f8f9fa;
-            padding-top: 20px;
-        }
-
-        .sidebar a {
-            display: block;
-            padding: 10px;
-            color: #000;
-            text-decoration: none;
-        }
-
-        .sidebar a.active {
-            background-color: #0d6efd;
-            color: white;
-            border-radius: 4px;
-        }
-
-        .form-control, .form-select {
-            max-width: 300px;
-            margin: 0 auto;
-            text-align: center;
-        }
-
-        label {
-            text-align: center;
-            display: block;
-        }
+        body { background-color: #f8f9fa; }
+        .navbar-dark { background-color: #343a40; }
+        .sidebar { height: 100vh; background-color: #f8f9fa; padding-top: 20px; }
+        .sidebar a { display: block; padding: 10px; color: #000; text-decoration: none; }
+        .sidebar a.active { background-color: #0d6efd; color: #fff; border-radius: 4px; }
     </style>
 </head>
 <body>
 
 <nav class="navbar navbar-dark px-4">
-    <span class="navbar-text text-white"
-          th:text="${#authentication.name + ' with roles: ' + #authentication.authorities}"></span>
+  <span class="navbar-text text-white"
+        th:text="${#authentication.name + ' with roles: ' + #authentication.authorities}"></span>
     <form th:action="@{/logout}" method="post" class="ms-auto">
         <button type="submit" class="btn btn-outline-light">Logout</button>
     </form>
@@ -59,114 +32,66 @@
     <div class="row">
         <div class="col-2 sidebar">
             <a th:href="@{/admin}" class="active">Admin</a>
-            <a href="/user">User</a>
+            <a th:href="@{/user}">User</a>
         </div>
 
         <div class="col-10 py-4">
-            <div sec:authorize="hasRole('ADMIN')">
-                <h2>Admin panel</h2>
+            <h2>Admin panel</h2>
 
-                <ul class="nav nav-tabs">
-                    <li class="nav-item">
-                        <a class="nav-link active" href="#">Users table</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/admin/new">New User</a>
-                    </li>
-                </ul>
+            <ul class="nav nav-tabs">
+                <li class="nav-item">
+                    <a class="nav-link active" href="#">Users table</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:href="@{/admin/new}">New User</a>
+                </li>
+            </ul>
 
-                <div class="card mt-3">
-                    <div class="card-header">
-                        All users
-                    </div>
-                    <div class="card-body">
-                        <table class="table table-hover">
-                            <thead>
-                            <tr>
-                                <th>ID</th>
-                                <th>Email</th>
-                                <th>Roles</th>
-                                <th>Actions</th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            <tr th:each="user : ${users}">
-                                <td th:text="${user.id}"></td>
-                                <td th:text="${user.username}"></td>
-                                <td>
-                                    <span th:each="role : ${user.roles}"
-                                          th:text="${role.name} + ' '"></span>
-                                </td>
-                                <td>
-                                    <button class="btn btn-sm btn-info"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#editUserModal"
-                                            th:attr="data-id=${user.id},
-                                                     data-username=${user.username},
-                                                     data-roles=${user.rolesAsString}">
-                                        Edit
-                                    </button>
-
-                                    <button class="btn btn-sm btn-danger ms-2"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#deleteUserModal"
-                                            th:attr="data-id=${user.id},
-                                                     data-username=${user.username},
-                                                     data-roles=${user.rolesAsString}">
-                                        Delete
-                                    </button>
-                                </td>
-                            </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <div sec:authorize="!hasRole('ADMIN')">
-                <div class="alert alert-danger mt-4">
-                    Доступ запрещен! Требуются права администратора.
+            <div class="card mt-3">
+                <div class="card-header">All users</div>
+                <div class="card-body p-0">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Email</th>
+                            <th>Roles</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody id="usersTbody">
+                        <!-- rows rendered by JS -->
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-
 <!-- Edit Modal -->
 <div class="modal fade" id="editUserModal" tabindex="-1" aria-labelledby="editUserModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <form method="post" th:action="@{'/admin/' + ${editUser.id}}" th:object="${editUser}">
+            <form id="editForm">
                 <div class="modal-header">
                     <h5 class="modal-title" id="editUserModalLabel">Edit user</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
 
                 <div class="modal-body">
-                    <input type="hidden" th:field="*{id}" id="editUserId"/>
-
-                    <!-- Email -->
+                    <input type="hidden" id="editId"/>
                     <div class="mb-3">
                         <label for="editUsername" class="form-label"><b>Email/ User name</b></label>
-                        <input type="text" class="form-control text-start" th:field="*{username}" id="editUsername" required/>
+                        <input type="text" class="form-control text-start" id="editUsername" required/>
                     </div>
-
-                    <!-- Password -->
                     <div class="mb-3">
                         <label for="editPassword" class="form-label"><b>Password (leave blank to keep unchanged)</b></label>
-                        <input type="password" class="form-control text-start" th:field="*{password}" id="editPassword"/>
+                        <input type="password" class="form-control text-start" id="editPassword"/>
                     </div>
-
-                    <!-- Roles -->
                     <div class="mb-3">
                         <label class="form-label"><b>Roles</b></label>
-                        <select multiple class="form-select text-start" th:field="*{roles}">
-                            <option th:each="role : ${allRoles}"
-                                    th:value="${role.id}"
-                                    th:text="${role.name}">
-                            </option>
-                        </select>
+                        <select multiple class="form-select text-start" id="editRoles"></select>
                     </div>
                 </div>
 
@@ -191,18 +116,14 @@
                 </div>
 
                 <div class="modal-body">
-                    <!-- User name -->
                     <div class="mb-3">
                         <label class="form-label"><b>User name</b></label>
                         <input type="text" id="deleteUsername" class="form-control text-start" readonly>
                     </div>
-
-                    <!-- Roles -->
                     <div class="mb-3">
                         <label class="form-label"><b>Roles</b></label>
                         <input type="text" id="deleteRoles" class="form-control text-start" readonly>
                     </div>
-
                     <p class="text-danger text-center mt-3">Are you sure you want to delete this user?</p>
                 </div>
 
@@ -217,53 +138,221 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+    // ---------- CSRF helpers ----------
+    const csrfMetaToken = document.querySelector('meta[name="_csrf"]');
+    const csrfMetaHeader = document.querySelector('meta[name="_csrf_header"]');
+    const CSRF = {
+        header: csrfMetaHeader ? csrfMetaHeader.content : 'X-CSRF-TOKEN',
+        token: csrfMetaToken ? csrfMetaToken.content : ''
+    };
+    function withCsrf(opts = {}) {
+        const headers = new Headers(opts.headers || {});
+        if (CSRF.token) headers.set(CSRF.header, CSRF.token);
+        headers.set('Content-Type', 'application/json');
+        return Object.assign({}, opts, { headers });
+    }
 
-    const editModal = document.getElementById('editUserModal');
-    editModal.addEventListener('show.bs.modal', function (event) {
-        const button = event.relatedTarget;
-        const userId = button.getAttribute('data-id');
-        const username = button.getAttribute('data-username');
-        const rolesCsv = (button.getAttribute('data-roles') || '').trim();
-
-        document.getElementById('editUserId').value = userId;
-        document.getElementById('editUsername').value = username;
-
-        editModal.querySelector('form').action = `/admin/${userId}`;
-
-        const rolesSelected = rolesCsv.length ? rolesCsv.split(',').map(s => s.trim()) : [];
-        const select = editModal.querySelector('select[multiple][name="roles"]')
-            || editModal.querySelector('select[multiple][th\\:field="*{roles}"]');
-
-        if (select) {
-
-            Array.from(select.options).forEach(opt => opt.selected = false);
-
-            Array.from(select.options).forEach(opt => {
-
-
-                const optionText = (opt.text || '').trim();
-                if (rolesSelected.includes(optionText)) {
-                    opt.selected = true;
-                }
+    // ---------- Roles dictionary (cache) ----------
+    const rolesDictById = new Map();      // id -> name
+    const rolesDictByCode = new Map();    // ROLE_XXX -> name
+    async function loadRolesOnce() {
+        if (rolesDictById.size > 0) return;
+        try {
+            const res = await fetch('/api/roles', withCsrf());
+            if (!res.ok) throw new Error('Failed to load roles');
+            const roles = await res.json(); // [{id, name}]
+            roles.forEach(r => {
+                const name = r.name || r.authority || '';
+                rolesDictById.set(String(r.id), name);
+                rolesDictByCode.set(String(name), name);
             });
+            // fill options in edit modal select
+            const sel = document.getElementById('editRoles');
+            sel.innerHTML = '';
+            roles.forEach(r => {
+                const opt = document.createElement('option');
+                opt.value = r.id;
+                opt.textContent = r.name;
+                sel.appendChild(opt);
+            });
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    // ---------- Roles formatting ----------
+    function rolesToText(roles) {
+        if (!roles) return '';
+        if (typeof roles === 'string') return roles;
+        if (Array.isArray(roles)) {
+            const names = roles.map(r => {
+                if (typeof r === 'string') return rolesDictByCode.get(r) || r;
+                if (typeof r === 'number') return rolesDictById.get(String(r)) || String(r);
+                if (r && typeof r === 'object') {
+                    if (r.name) return r.name;
+                    if (r.authority) return r.authority;
+                    if (r.id != null) return rolesDictById.get(String(r.id)) || String(r.id);
+                }
+                return '';
+            }).filter(Boolean);
+            return names.join(' ');
+        }
+        if (typeof roles === 'object') {
+            if (Array.isArray(roles.items)) return rolesToText(roles.items);
+            if (Array.isArray(roles.ids)) return rolesToText(roles.ids);
+        }
+        return '';
+    }
+
+    // Унифицированный способ получить текст ролей из объекта пользователя
+    function getRolesDisplay(u) {
+        if (u.roles && ((Array.isArray(u.roles) && u.roles.length) || typeof u.roles === 'string')) {
+            return rolesToText(u.roles);
+        }
+        if (u.rolesAsString) return u.rolesAsString;       // fallback на строку с бэка
+        if (Array.isArray(u.roleNames)) return u.roleNames.join(' ');
+        return '';
+    }
+
+    // ---------- Render table ----------
+    function renderUsers(users) {
+        const tbody = document.getElementById('usersTbody');
+        tbody.innerHTML = '';
+        users.forEach(u => tbody.appendChild(userRow(u)));
+    }
+
+    function userRow(user) {
+        const tr = document.createElement('tr');
+        tr.dataset.id = user.id;
+
+        const rolesText = getRolesDisplay(user);
+
+        tr.innerHTML = `
+      <td>${user.id}</td>
+      <td>${user.username}</td>
+      <td class="user-roles">${rolesText}</td>
+      <td>
+        <button class="btn btn-sm btn-info me-2" data-action="edit">Edit</button>
+        <button class="btn btn-sm btn-danger" data-action="delete">Delete</button>
+      </td>
+    `;
+        return tr;
+    }
+
+    // ---------- Load users ----------
+    async function loadUsers() {
+        try {
+            const res = await fetch('/api/users', withCsrf());
+            if (!res.ok) throw new Error('Failed to load users');
+            const users = await res.json();
+            renderUsers(users);
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    // ---------- Open modals ----------
+    const editModalEl = document.getElementById('editUserModal');
+    const editModal = new bootstrap.Modal(editModalEl);
+    const deleteModalEl = document.getElementById('deleteUserModal');
+    const deleteModal = new bootstrap.Modal(deleteModalEl);
+
+    document.getElementById('usersTbody').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const tr = btn.closest('tr');
+        const id = tr.dataset.id;
+
+        if (btn.dataset.action === 'edit') {
+            const res = await fetch(`/api/users/${id}`, withCsrf());
+            const u = await res.json();
+            document.getElementById('editId').value = u.id;
+            document.getElementById('editUsername').value = u.username || '';
+            document.getElementById('editPassword').value = '';
+
+            const select = document.getElementById('editRoles');
+            Array.from(select.options).forEach(o => o.selected = false);
+
+            // Выбор ролей по id/имени
+            const chosenIds = [];
+            if (Array.isArray(u.roles) && u.roles.length) {
+                u.roles.forEach(r => {
+                    if (typeof r === 'object' && r.id != null) chosenIds.push(String(r.id));
+                    else if (typeof r === 'number') chosenIds.push(String(r));
+                    else if (typeof r === 'string') {
+                        for (const [id,name] of rolesDictById.entries()) if (name === r) chosenIds.push(id);
+                    }
+                });
+            } else if (u.rolesAsString) {
+                const names = u.rolesAsString.split(',').map(s => s.trim());
+                for (const [id,name] of rolesDictById.entries()) if (names.includes(name)) chosenIds.push(id);
+            } else if (Array.isArray(u.roleNames)) {
+                for (const [id,name] of rolesDictById.entries()) if (u.roleNames.includes(name)) chosenIds.push(id);
+            }
+
+            Array.from(select.options).forEach(o => { if (chosenIds.includes(o.value)) o.selected = true; });
+
+            editModal.show();
+        }
+
+        if (btn.dataset.action === 'delete') {
+            const res = await fetch(`/api/users/${id}`, withCsrf());
+            const u = await res.json();
+            document.getElementById('deleteUsername').value = u.username || '';
+            document.getElementById('deleteRoles').value = getRolesDisplay(u);
+            document.getElementById('deleteForm').dataset.id = id;
+            deleteModal.show();
         }
     });
 
+    // ---------- Submit Edit ----------
+    document.getElementById('editForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('editId').value;
+        const username = document.getElementById('editUsername').value.trim();
+        const password = document.getElementById('editPassword').value;
+        const rolesSel = document.getElementById('editRoles');
+        const roles = Array.from(rolesSel.selectedOptions).map(o => Number(o.value));
 
-    const deleteModal = document.getElementById('deleteUserModal');
-    deleteModal.addEventListener('show.bs.modal', function (event) {
-        const button = event.relatedTarget;
-        const userId = button.getAttribute('data-id');
-        const username = button.getAttribute('data-username');
-        const roles = button.getAttribute('data-roles');
+        const payload = { id: Number(id), username, password, roleIds };
 
+        const res = await fetch(`/api/users/${id}`, withCsrf({
+            method: 'PUT',
+            body: JSON.stringify(payload)
+        }));
 
-        document.getElementById('deleteUsername').value = username;
-        document.getElementById('deleteRoles').value = roles;
-
-        document.getElementById('deleteForm').action = `/admin/${userId}`;
+        if (res.ok) {
+            const updated = await res.json();
+            const tr = document.querySelector(`tr[data-id="${id}"]`);
+            if (tr) {
+                tr.children[1].textContent = updated.username;
+                tr.querySelector('.user-roles').textContent = getRolesDisplay(updated);
+            }
+            editModal.hide();
+        } else {
+            console.error('Edit failed');
+        }
     });
-</script>
 
+    // ---------- Submit Delete ----------
+    document.getElementById('deleteForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = e.currentTarget.dataset.id;
+        const res = await fetch(`/api/users/${id}`, withCsrf({ method: 'DELETE' }));
+        if (res.ok) {
+            const tr = document.querySelector(`tr[data-id="${id}"]`);
+            if (tr) tr.remove();
+            deleteModal.hide();
+        } else {
+            console.error('Delete failed');
+        }
+    });
+
+    // ---------- Boot ----------
+    (async function init() {
+        await loadRolesOnce();
+        await loadUsers();
+    })();
+</script>
 </body>
 </html>

@@ -20,7 +20,7 @@ public class User implements UserDetails {
     private long id;
 
     @Column(name = "username", unique = true, nullable = false)
-    private String userName;
+    private String username;
 
     @Column(nullable = false)
     private String password;
@@ -38,13 +38,13 @@ public class User implements UserDetails {
 
     public User(long id, String username, String password) {
         this.id = id;
-        this.userName = username;
+        this.username = username;
         this.password = password;
     }
 
     public User(long id, String username, String password, Set<Role> roles) {
         this.id = id;
-        this.userName = username;
+        this.username = username;
         this.password = password;
         this.roles = roles;
     }
@@ -58,11 +58,11 @@ public class User implements UserDetails {
     }
 
     public String getUsername() {
-        return userName;
+        return username;
     }
 
     public void setUsername(String userName) {
-        this.userName = userName;
+        this.username = userName;
     }
 
     @Override
@@ -118,7 +118,7 @@ public class User implements UserDetails {
     public String toString() {
         return "User{" +
                 "id=" + id +
-                ", userName='" + userName + '\'' +
+                ", userName='" + username + '\'' +
                 '}';
     }
 }

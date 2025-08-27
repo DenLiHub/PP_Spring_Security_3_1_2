@@ -4,43 +4,23 @@
 <head>
   <meta charset="UTF-8">
   <title>Add User</title>
+
+  <!-- CSRF (безопасно, только если объект присутствует) -->
+  <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}"/>
+  <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}"/>
+
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
   <style>
-    body {
-      background-color: #f8f9fa;
-    }
-
-    .navbar-dark {
-      background-color: #343a40;
-    }
-
-    .sidebar {
-      height: 100vh;
-      background-color: #f8f9fa;
-      padding-top: 20px;
-    }
-
-    .sidebar a {
-      display: block;
-      padding: 10px;
-      color: #000;
-      text-decoration: none;
-    }
-
-    .sidebar a.active {
-      background-color: #0d6efd;
-      color: white;
-      border-radius: 4px;
-    }
-
-    .form-container {
-      max-width: 400px;
-      margin: 0 auto;
-    }
+    body { background-color: #f8f9fa; }
+    .navbar-dark { background-color: #343a40; }
+    .sidebar { height: 100vh; background-color: #f8f9fa; padding-top: 20px; }
+    .sidebar a { display: block; padding: 10px; color: #000; text-decoration: none; }
+    .sidebar a.active { background-color: #0d6efd; color: white; border-radius: 4px; }
+    .form-container { max-width: 400px; margin: 0 auto; }
   </style>
 </head>
 <body>
-<!--  -->
+<!-- Навбар -->
 <nav class="navbar navbar-dark px-4">
   <span class="navbar-text text-white"
         th:text="${#authentication.name + ' with roles: ' + #authentication.authorities}"></span>
@@ -75,8 +55,7 @@
       <div class="card mt-3">
         <div class="card-header">Add new user</div>
         <div class="card-body">
-          <form th:action="@{/admin/new}" th:object="${user}" method="post" class="form-container">
-
+          <form th:action="@{/admin/new}" th:object="${user}" method="post" class="form-container" id="createUserForm">
             <div class="mb-3">
               <label for="username" class="form-label fw-bold text-center w-100">Email/ User name</label>
               <input type="text" class="form-control text-start" id="username" th:field="*{username}" required>
@@ -89,6 +68,7 @@
 
             <div class="mb-4">
               <label for="roles" class="form-label fw-bold text-center w-100">Role</label>
+              <!-- ширина как у input: без inline-стилей, внутри .form-container -->
               <select multiple class="form-select text-start" th:field="*{roles}" id="roles">
                 <option th:each="role : ${allRoles}"
                         th:value="${role.id}"
@@ -99,11 +79,70 @@
 
             <button type="submit" class="btn btn-success w-75 d-block mx-auto">Add new user</button>
           </form>
+
+          <!-- Сообщение об успехе (для Fetch-варианта — опционально) -->
+          <div id="createMsg" class="alert alert-success mt-3 d-none">User created</div>
         </div>
       </div>
-
     </div>
   </div>
 </div>
+
+<!-- (Опционально) JS для отправки через Fetch, учитывает отсутствие CSRF -->
+<script>
+  // Если вы уже перевели создание на REST + Fetch без перезагрузки, этот обработчик пригодится.
+  // Если используете обычный POST формы на /admin/new — можно удалить скрипт ниже.
+  (function () {
+    const form = document.getElementById('createUserForm');
+    if (!form) return;
+
+    form.addEventListener('submit', async function (e) {
+      // Закомментируйте эту строку, если хотите обычную отправку формы на сервер без Fetch
+      e.preventDefault();
+
+      const tokenMeta = document.querySelector('meta[name="_csrf"]');
+      const headerMeta = document.querySelector('meta[name="_csrf_header"]');
+      const csrfToken = tokenMeta ? tokenMeta.getAttribute('content') : null;
+      const csrfHeader = headerMeta ? headerMeta.getAttribute('content') : null;
+
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+      const rolesSelect = document.getElementById('roles');
+
+      const roleIds = Array.from(rolesSelect.selectedOptions).map(o => Number(o.value));
+
+      const payload = {
+        username,
+        password,
+        roleIds: roleIds // под вашу сигнатуру апи
+      };
+
+      const headers = { 'Content-Type': 'application/json' };
+      if (csrfToken && csrfHeader) headers[csrfHeader] = csrfToken;
+
+      try {
+        const resp = await fetch('/api/users', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload)
+        });
+        if (!resp.ok) {
+          const text = await resp.text();
+          throw new Error(text || 'Failed to create user');
+        }
+
+        // успех: очистим форму и покажем сообщение
+        form.reset();
+        const ok = document.getElementById('createMsg');
+        if (ok) {
+          ok.classList.remove('d-none');
+          setTimeout(() => ok.classList.add('d-none'), 2500);
+        }
+      } catch (err) {
+        alert('Create failed: ' + err.message);
+      }
+    });
+  })();
+</script>
 </body>
 </html>
