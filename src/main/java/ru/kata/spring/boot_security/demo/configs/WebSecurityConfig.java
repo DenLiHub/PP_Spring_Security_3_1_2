@@ -35,6 +35,8 @@ public class WebSecurityConfig extends WebSecurityConfigurerAdapter {
                 .antMatchers("/", "/login", "/error").permitAll()       // всем доступ
                 .antMatchers("/admin/**").hasRole("ADMIN")                  // админу доступ
                 .antMatchers("/user/**").hasAnyRole("USER", "ADMIN") // админу или пользователю доступ
+                .antMatchers("/api/users/**").hasRole("ADMIN")
+                .antMatchers("/api/roles/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
                 .and()
                 .formLogin()

@@ -312,9 +312,9 @@
         const username = document.getElementById('editUsername').value.trim();
         const password = document.getElementById('editPassword').value;
         const rolesSel = document.getElementById('editRoles');
-        const roles = Array.from(rolesSel.selectedOptions).map(o => Number(o.value));
+        const roleIds = Array.from(rolesSel.selectedOptions).map(o => Number(o.value));
 
-        const payload = { id: Number(id), username, password, roleIds };
+        const payload = { username, password, roleIds };
 
         const res = await fetch(`/api/users/${id}`, withCsrf({
             method: 'PUT',
